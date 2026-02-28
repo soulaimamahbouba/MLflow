@@ -1,0 +1,46 @@
+# ============================================================
+# Python Dependencies — CIFAR-10 MLOps Project
+# ============================================================
+
+# Deep Learning
+tensorflow==2.15.0
+
+# MLflow
+mlflow==2.11.3
+
+# ZenML
+zenml==0.56.4
+
+# DVC with S3 support
+dvc[s3]==3.47.0
+
+# Monitoring
+evidently==0.4.16
+
+# AWS / MinIO
+boto3==1.34.51
+botocore==1.34.51
+
+# Data Science
+numpy==1.24.3
+pandas==2.1.4
+scikit-learn==1.3.2
+scipy==1.11.4
+
+# Visualization
+matplotlib==3.8.2
+seaborn==0.13.1
+
+# Utilities
+pyyaml==6.0.1
+python-dotenv==1.0.1
+tqdm==4.66.1
+click==8.1.7
+
+# ONNX export
+tf2onnx==1.16.1
+onnx==1.15.0
+onnxruntime==1.17.1
+
+# Testing
+pytest==7.4.4

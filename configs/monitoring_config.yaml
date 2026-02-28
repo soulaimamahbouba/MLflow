@@ -1,0 +1,31 @@
+# ============================================================
+# Monitoring Configuration
+# ============================================================
+
+monitoring:
+  drift_detection:
+    method: "evidently"
+    drift_share_threshold: 0.5    # fraction of drifted features to flag overall drift
+    per_feature_stattest: "ks"     # Kolmogorov-Smirnov test
+    per_feature_threshold: 0.05    # p-value threshold
+
+  retrain_trigger:
+    on_data_drift: true
+    on_accuracy_drop: true
+    accuracy_drop_threshold: 0.05  # retrain if accuracy drops by more than 5%
+    min_accuracy_threshold: 0.65   # retrain if accuracy below this absolute value
+
+  inference_data:
+    log_dir: "data/inference_logs"
+    simulate_drift: true
+    drift_noise_fraction: 0.3      # fraction of samples to corrupt
+    drift_noise_std: 0.15          # std of Gaussian noise to add
+    drift_brightness_shift: 0.2    # brightness shift magnitude
+
+  reports:
+    output_dir: "evidently_reports"
+    format: "html"
+    log_to_mlflow: true
+
+  mlflow:
+    experiment_name: "cifar10-monitoring"

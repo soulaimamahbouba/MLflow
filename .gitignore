@@ -1,0 +1,72 @@
+# ============================================================
+# .gitignore — CIFAR-10 MLOps Project
+# ============================================================
+
+# Data (tracked by DVC, NOT Git)
+data/raw/
+data/inference_logs/
+data/processed/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+.eggs/
+*.so
+.Python
+env/
+venv/
+.venv/
+
+# MLflow local
+mlruns/
+mlartifacts/
+
+# Evidently
+evidently_reports/*.html
+evidently_reports/*.json
+
+# Docker
+docker/volumes/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env.local
+.env.*.local
+
+# DVC cache
+.dvc/cache/
+.dvc/tmp/
+.dvc/.gitignore
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Logs
+*.log
+logs/
+
+# Model exports
+exports/
+saved_models/
+
+# Local databases
+*.db
+*.sqlite3
+
+# Test artifacts
+test_report.html

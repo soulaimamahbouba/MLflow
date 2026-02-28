@@ -1,0 +1,171 @@
+# ============================================================
+# Docker Compose — CIFAR-10 MLOps Full Stack
+# ============================================================
+# Services: MinIO, PostgreSQL, MLflow, ZenML Server, App
+# Usage:  docker compose up -d
+# ============================================================
+
+version: "3.9"
+
+x-common-env: &common-env
+  AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-minioadmin}
+  AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-minioadmin}
+  MLFLOW_S3_ENDPOINT_URL: ${MLFLOW_S3_ENDPOINT_URL:-http://minio:9000}
+  MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-http://mlflow:5000}
+
+services:
+  # ── MinIO (S3-compatible object store) ──────────────────────
+  minio:
+    image: minio/minio:RELEASE.2024-01-18T22-51-28Z
+    container_name: mlops-minio
+    command: server /data --console-address ":9001"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - mlops-net
+
+  # ── MinIO bucket bootstrapper ──────────────────────────────
+  minio-setup:
+    image: minio/mc:RELEASE.2024-01-18T07-03-39Z
+    container_name: mlops-minio-setup
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+        mc alias set myminio http://minio:9000 minioadmin minioadmin;
+        mc mb --ignore-existing myminio/dvc-store;
+        mc mb --ignore-existing myminio/mlflow-artifacts;
+        mc mb --ignore-existing myminio/zenml-artifacts;
+        mc anonymous set download myminio/mlflow-artifacts;
+        echo '✅ Buckets created successfully';
+        exit 0;
+      "
+    networks:
+      - mlops-net
+
+  # ── PostgreSQL (MLflow backend store) ──────────────────────
+  postgres:
+    image: postgres:15-alpine
+    container_name: mlops-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mlflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mlflow}
+      POSTGRES_DB: ${POSTGRES_DB:-mlflow}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mlflow -d mlflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - mlops-net
+
+  # ── MLflow Tracking Server ─────────────────────────────────
+  mlflow:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.mlflow
+    container_name: mlops-mlflow
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio-setup:
+        condition: service_completed_successfully
+    ports:
+      - "5000:5000"
+    environment:
+      <<: *common-env
+      POSTGRES_USER: ${POSTGRES_USER:-mlflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mlflow}
+      POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-mlflow}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - mlops-net
+
+  # ── ZenML Server ───────────────────────────────────────────
+  zenml-server:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.zenml
+    container_name: mlops-zenml
+    ports:
+      - "8080:8080"
+    environment:
+      ZENML_STORE_URL: sqlite:////zenml/zenml.db
+      ZENML_SERVER_DEPLOYMENT_TYPE: docker
+      ZENML_ANALYTICS_OPT_IN: "false"
+      ZENML_DEFAULT_PROJECT_NAME: default
+      ZENML_LOGGING_VERBOSITY: INFO
+    volumes:
+      - zenml_data:/zenml
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - mlops-net
+
+  # ── App (pipelines runner) ─────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.app
+    container_name: mlops-app
+    depends_on:
+      minio-setup:
+        condition: service_completed_successfully
+      mlflow:
+        condition: service_healthy
+      zenml-server:
+        condition: service_healthy
+    environment:
+      <<: *common-env
+      ZENML_SERVER_URL: http://zenml-server:8080
+      ZENML_ANALYTICS_OPT_IN: "false"
+      CNN_EPOCHS: ${CNN_EPOCHS:-20}
+      CNN_BATCH_SIZE: ${CNN_BATCH_SIZE:-64}
+      CNN_LEARNING_RATE: ${CNN_LEARNING_RATE:-0.001}
+      ACCURACY_THRESHOLD: ${ACCURACY_THRESHOLD:-0.70}
+      DRIFT_THRESHOLD: ${DRIFT_THRESHOLD:-0.5}
+      MINIO_ENDPOINT: http://minio:9000
+    volumes:
+      - ./data:/app/data
+      - ./evidently_reports:/app/evidently_reports
+      - ./exports:/app/exports
+    stdin_open: true
+    tty: true
+    networks:
+      - mlops-net
+
+volumes:
+  minio_data:
+  postgres_data:
+  zenml_data:
+
+networks:
+  mlops-net:
+    driver: bridge

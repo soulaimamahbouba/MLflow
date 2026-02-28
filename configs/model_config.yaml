@@ -1,0 +1,41 @@
+# ============================================================
+# CNN Model Hyperparameters
+# ============================================================
+
+model:
+  name: "cifar10-cnn"
+  input_shape: [32, 32, 3]
+  num_classes: 10
+
+  architecture:
+    conv_blocks:
+      - filters: 32
+        kernel_size: 3
+        activation: "relu"
+        padding: "same"
+      - filters: 64
+        kernel_size: 3
+        activation: "relu"
+        padding: "same"
+        pool_size: 2
+        dropout: 0.25
+      - filters: 128
+        kernel_size: 3
+        activation: "relu"
+        padding: "same"
+        pool_size: 2
+        dropout: 0.25
+
+    dense_layers:
+      - units: 256
+        activation: "relu"
+        dropout: 0.5
+      - units: 10
+        activation: "softmax"
+
+  optimizer:
+    name: "adam"
+    learning_rate: 0.001
+
+  loss: "categorical_crossentropy"
+  metrics: ["accuracy"]
